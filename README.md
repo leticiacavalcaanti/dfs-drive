@@ -23,13 +23,18 @@ nó falha. Inspirado em GFS/HDFS: um controlador cuida só de metadados e o cont
 Requisitos: Docker e Docker Compose.
 
 ```bash
-cd dfs
-docker compose up -d --build            # 1 controlador + 5 nós de armazenamento
+git clone https://github.com/leticiacavalcaanti/dfs-drive
+cd dfs-drive
+docker compose up -d --build            # 1 controlador + 5 nós + interface web
 docker compose run --rm client status   # nós vivos, uso de disco, arquivos por estado
 ```
 
 No Git Bash (Windows) use `export MSYS_NO_PATHCONV=1` antes, para os caminhos `/files/...` não serem convertidos.
-Os arquivos locais do cliente ficam na pasta `dfs/files/` (montada como `/files` no contêiner).
+Os arquivos locais do cliente ficam na pasta `files/` (montada como `/files` no contêiner).
+
+## Vídeo de demonstração
+
+[apresentacao/video-apresentacao-dfs-drive.mp4](apresentacao/video-apresentacao-dfs-drive.mp4)
 
 ## Interface web (Next.js)
 
@@ -118,4 +123,5 @@ frontend/                                             painel web em Next.js
 docker-compose.yml                                    1 controlador + 5 nós (+ nó 6 opcional) + cliente
 tests/                                                functional.py, perf.py, recovery.py, plots.py, results/
 docs/                                                 relatorio-tecnico.md, relatorio-testes.md
+apresentacao/                                         vídeo de demonstração
 ```

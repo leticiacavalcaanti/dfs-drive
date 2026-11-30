@@ -2,7 +2,7 @@
 
 ## 1. Ambiente e versão testada
 
-- Versão testada (tag Git): `4c19da0`
+- Versão testada: tag Git **`v1-parte2`** (commit `474c804`). Os commits posteriores alteram apenas a interface web (`frontend/`), o vídeo e a documentação; o código testado (`dfs/`, `tests/`) é o mesmo. A interface refeita depois da tag **não** passou por estes testes. Correção de registro: uma versão anterior deste relatório citava o commit `4c19da0`, de outro repositório, porque o relatório foi gerado antes da separação do código.
 - Software: Docker version 28.3.2, build 578ccf6; Python 3.12 (imagem `python:3.12-slim`); FastAPI/uvicorn; SQLite; `cryptography` (AES-GCM).
 - Topologia: **1 controlador (+ metadados) e 5 nós de armazenamento** (6º nó para os testes de entrada de nós), cada nó com seu volume Docker; disco simulado de 500 MB por nó (`NODE_CAPACITY_MB`). Cliente e gerador de carga rodam em contêiner na mesma rede.
 - **Todos os contêineres compartilham uma única máquina física** (Docker Desktop, 5,8 GiB de RAM para o Docker): CPU, memória e disco são disputados entre controlador, nós e clientes, e a rede é a rede virtual do Docker (latência desprezível, sem limite de banda real). Isso favorece a vazão absoluta e **não representa uma rede real**; só as comparações relativas entre configurações são confiáveis.
@@ -12,24 +12,24 @@
 
 ## 2. Testes funcionais e de integridade
 
-| ID | Objetivo | Esperado | Obtido | Status |
-|---|---|---|---|---|
-| F01 | Criar, listar e remover diretório (vazio vs não vazio) | rejeita remover não vazio | {'mkdir': True, 'ls_tem_sub': True, 'rmdir_nao_vazio_rejeitado': True, 'rmdir_vazio_ok': True} | passou |
+| ID | Objetivo | Passos | Esperado | Obtido | Status | Evidência |
+|---|---|---|---|---|---|---|
+| F01 | Criar, listar e remover diretório (vazio vs não vazio) | mkdir pasta e subpasta; ls; rmdir da pasta cheia (esperado falhar); rmdir da vazia | rejeita remover não vazio | {'mkdir': True, 'ls_tem_sub': True, 'rmdir_nao_vazio_rejeitado': True, 'rmdir_vazio_ok': True} | passou | `functional.json`, id F01 |
 | F02 | put + get de 10 MB devolve arquivo idêntico | sha256 igual |  Container dfs-controller-1  Running | sha256 igual ao original: True | passou |
-| F03 | Réplicas nunca no mesmo disco/máquina | 0 violações | 3 blocos x 3 réplicas em nós e máquinas distintos; violações: [] | passou |
-| F04 | Consulta de metadados (tamanho, data, hash, réplicas, estado) | campos presentes | ['  tamanho: 10485760 bytes', '  data: 2026-11-18 17:15:27', '  sha256: 8db4b46e4101e6f6b7e72ef2f6fbb60c90da96a5f1be87dcc02f7119cacb6ab8'] | passou |
-| F05 | Renomear/mover e remover arquivo | ok | mv=True novo existe=True antigo sumiu=True rm=True | passou |
-| F06 | Menos nós que N: aceita como sub-replicada e informa claramente | AVISO + estado sub-replicado | ['AVISO: bloco 0: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'AVISO: bloco 1: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'AVISO: bloco 2: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'OK /t1795022112/sub.bin: 10485760 by | passou |
-| F07 | Duas escritas simultâneas no mesmo arquivo: leitura nunca vê arquivo parcial/misto | hash = v1 ou v2 | resultado é exatamente uma das duas versões (last-writer-wins), nunca mistura: True | passou |
-| F08 | Criptografia ligada: nós só guardam dados cifrados; leitura devolve o original | sem texto claro nos nós | round-trip ok=True; texto claro encontrado nos discos dos nós=False | passou |
-| F09 | Réplica corrompida: leitura detecta, usa outra réplica e o sistema substitui a cópia ruim | arquivo íntegro + N restaurado | detectada=True; arquivo íntegro=True; N=3 restaurado em 3.5s | passou |
-| F10 | Scrubbing em segundo plano encontra réplica corrompida e a substitui | N restaurado | scrubbing detectou em 1.8s; réplica descartada e N=3 restaurado em 0.5s | passou |
-| T01 | Queda de um nó: detecta (heartbeat), re-replica automaticamente e mantém leituras íntegras | N restaurado, hash correto | node3: morto em 11.4s, N=3 restaurado ~22.9s após a falha; leitura íntegra=True | passou |
-| T02 | Nó que volta é reconhecido e seus blocos reconciliados | reconhecido, sem excesso de réplicas | node3 voltou em 1.6s; reconciliação: 28 blocos aproveitados, 0 descartados | passou |
-| T03 | Falha simultânea de N-1 nós: zero perda de dados | leitura íntegra | com ['node1', 'node2'] fora (N-1=2 falhas) a leitura devolveu hash correto=True; N restaurado=True | passou |
-| T04 | Reinício do controlador: metadados persistem e nós se re-registram sozinhos | estado preservado | metadados recarregados do SQLite; nós se re-registraram em 3.1s; arquivo íntegro | passou |
-| T05 | Drain: esvazia um nó de forma planejada antes de retirá-lo | 3 réplicas fora do nó drenado | drain de node6 (49 blocos): 49 cópias feitas; arquivo com 3 réplicas fora dele em 16.0s | passou |
-| T06 | Nó novo é descoberto automaticamente e passa a receber dados | registrado sem reiniciar o sistema | node6 descoberto em 1.6s (contado após o `up`) sem reiniciar nada; recebeu 12 réplica(s) nas 4 gravações seguintes | passou |
+| F03 | Réplicas nunca no mesmo disco/máquina | stat do arquivo; conferir nó e máquina de cada réplica no status | 0 violações | 3 blocos x 3 réplicas em nós e máquinas distintos; violações: [] | passou | `functional.json`, id F03 |
+| F04 | Consulta de metadados (tamanho, data, hash, réplicas, estado) | comando stat | campos presentes | ['  tamanho: 10485760 bytes', '  data: 2026-11-18 17:15:27', '  sha256: 8db4b46e4101e6f6b7e72ef2f6fbb60c90da96a5f1be87dcc02f7119cacb6ab8'] | passou | `functional.json`, id F04 |
+| F05 | Renomear/mover e remover arquivo | mv; consultar origem e destino; rm | ok | mv=True novo existe=True antigo sumiu=True rm=True | passou | `functional.json`, id F05 |
+| F06 | Menos nós que N: aceita como sub-replicada e informa claramente | put com --replicas 7 | AVISO + estado sub-replicado | ['AVISO: bloco 0: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'AVISO: bloco 1: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'AVISO: bloco 2: só 6 de 7 nós: gravação ficará SUB-REPLICADA', 'OK /t1795022112/sub.bin: 10485760 by | passou | `functional.json`, id F06 |
+| F07 | Duas escritas simultâneas no mesmo arquivo: leitura nunca vê arquivo parcial/misto | dois put simultâneos no mesmo caminho; get; comparar com as duas versões | hash = v1 ou v2 | resultado é exatamente uma das duas versões (last-writer-wins), nunca mistura: True | passou | `functional.json`, id F07 |
+| F08 | Criptografia ligada: nós só guardam dados cifrados; leitura devolve o original | put e get com ENCRYPTION=on; procurar o texto claro em /data dos nós | sem texto claro nos nós | round-trip ok=True; texto claro encontrado nos discos dos nós=False | passou | `functional.json`, id F08 |
+| F09 | Réplica corrompida: leitura detecta, usa outra réplica e o sistema substitui a cópia ruim | anexar bytes a um bloco no disco; get; esperar N=3 | arquivo íntegro + N restaurado | detectada=True; arquivo íntegro=True; N=3 restaurado em 3.5s | passou | `functional.json`, id F09 |
+| F10 | Scrubbing em segundo plano encontra réplica corrompida e a substitui | anexar bytes a um bloco; POST /scrub no nó; esperar N=3 | N restaurado | scrubbing detectou em 1.8s; réplica descartada e N=3 restaurado em 0.5s | passou | `functional.json`, id F10 |
+| T01 | Queda de um nó: detecta (heartbeat), re-replica automaticamente e mantém leituras íntegras | docker compose stop de um nó; esperar morto e N=3; get | N restaurado, hash correto | node3: morto em 11.4s, N=3 restaurado ~22.9s após a falha; leitura íntegra=True | passou | `functional.json`, id T01 |
+| T02 | Nó que volta é reconhecido e seus blocos reconciliados | docker compose start do nó; ler NODE_RECONCILED | reconhecido, sem excesso de réplicas | node3 voltou em 1.6s; reconciliação: 28 blocos aproveitados, 0 descartados | passou | `functional.json`, id T02 |
+| T03 | Falha simultânea de N-1 nós: zero perda de dados | parar 2 nós; get; esperar N=3; religar | leitura íntegra | com ['node1', 'node2'] fora (N-1=2 falhas) a leitura devolveu hash correto=True; N restaurado=True | passou | `functional.json`, id T03 |
+| T04 | Reinício do controlador: metadados persistem e nós se re-registram sozinhos | docker compose restart controller; comparar metadados; get | estado preservado | metadados recarregados do SQLite; nós se re-registraram em 3.1s; arquivo íntegro | passou | `functional.json`, id T04 |
+| T05 | Drain: esvazia um nó de forma planejada antes de retirá-lo | drain do nó com mais blocos; conferir réplicas fora dele | 3 réplicas fora do nó drenado | drain de node6 (49 blocos): 49 cópias feitas; arquivo com 3 réplicas fora dele em 16.0s | passou | `functional.json`, id T05 |
+| T06 | Nó novo é descoberto automaticamente e passa a receber dados | remover node6 e seu volume; subir; 4 put; contar réplicas nele | registrado sem reiniciar o sistema | node6 descoberto em 1.6s (contado após o `up`) sem reiniciar nada; recebeu 12 réplica(s) nas 4 gravações seguintes | passou | `functional.json`, id T06 |
 
 Resumo: **16/16** passaram. Evidências: `tests/results/functional.json`, logs dos contêineres (`docker compose logs`). Reexecutável: `python tests/functional.py`.
 
@@ -42,6 +42,8 @@ Procedimento de cada teste: (1) gravar arquivos e guardar os hashes de referênc
 | F09 corrupção na leitura | detectada_por=cliente (hash na leitura); reposicao_s=3.51; bloco=49c50d14545b-0; no_corrompido=node3 |
 | F10 corrupção no scrubbing | detectada_em_s=1.84; reposicao_s=0.54; bloco=49c50d14545b-1; no_corrompido=node3 |
 | T01 queda de 1 nó | no=node3; detectado_morto_em_s=11.4; n_restaurado_em_s=22.9; bytes_copiados=82861560; min_replicas_vivas=0 |
+
+**Sobre `min_replicas_vivas=0` no T01:** o valor não mede só a falha do T01. O contador `min_live_replicas_seen` é acumulado desde o início do controlador e nunca é zerado; logo após o controlador ser (re)criado, antes de os nós se registrarem de novo, todos os blocos contam 0 réplicas vivas. Pelo código, essa é a causa provável do 0 (não isolamos o instante). No T01 e no T03 todos os arquivos foram lidos com hash correto, portanto não houve perda. É uma falha da métrica: não serve como mínimo por experimento. Correção não aplicada para não alterar o código da versão testada.
 
 **Janela de vulnerabilidade e custo da recuperação:** ver E7/E9 abaixo. O tempo de detecção (~10–11 s) é dominado pelo timeout de heartbeat (`HEARTBEAT_DEAD_S=12`), um parâmetro configurável: reduzi-lo detecta mais rápido, ao custo de mais falsos positivos.
 
