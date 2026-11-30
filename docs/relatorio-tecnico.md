@@ -24,6 +24,7 @@ Disciplina de Sistemas Distribuídos (UFS, COMP0470). Python 3.12, FastAPI, SQLi
   (monitoramento/posicionamento/re-replicação × árvore de diretórios/mapa de blocos).
 - **Plano de controle × plano de dados:** o controlador nunca recebe conteúdo de arquivo. O cliente pede alocação, recebe a lista de N nós
   por bloco e envia **diretamente** aos nós, em paralelo. Os nós copiam entre si quando o controlador manda (re-replicação).
+- **Interface web (opcional, `frontend/`, Next.js):** painel de nós e arquivos. As rotas de servidor atuam como cliente (blocos, SHA-256, envio aos nós), então nesse caminho o conteúdo passa pelo servidor web, nunca pelo controlador; criptografia só no CLI.
 - **Nó de armazenamento:** um disco (diretório `/data`, volume). Máquina e disco são atributos (`MACHINE`, `DISK`): vários discos podem
   compartilhar uma máquina.
 
@@ -122,10 +123,8 @@ distribuído e *erasure coding* para reduzir o custo de N× de espaço (como Min
 
 Dupla: Letícia Cavalcanti e Rodrigo Oliveira.
 
-**Letícia Cavalcanti** (usuário Git `leticiacavalcaanti`): projeto e implementação do DFS (controlador e metadados, nós de armazenamento com
-verificação de hash e scrubbing, cliente CLI com criptografia opcional, `docker-compose.yml`), documentação (README e este relatório) e
-testes funcionais, de falha e de desempenho, com os dados brutos e o relatório de testes.
+| Integrante | Papel | Commits |
+|---|---|---|
+| **Letícia Cavalcanti** (`leticiacavalcaanti`) | Controlador e metadados, nós de armazenamento (hash e scrubbing), cliente CLI com criptografia, Docker Compose, primeira versão da interface web, documentação e testes (funcionais, de falha e de desempenho) | `2117289`, `53dc1fb`, `474c804`, `6fa775d`, `000f78e`, merge `63a0045` |
+| **Rodrigo Oliveira** (`rodrigoos098`) | Interface web refeita do zero (painel do cluster, explorador de arquivos, mapa de réplicas) e vídeo de apresentação | `79029ee`, `53b0091` |
 
-Histórico de commits: ver `git log` deste repositório (código do DFS, documentação, e testes com dados brutos, em commits separados).
-
-**Rodrigo Oliveira:** *preencher com a parte dele e os commits dele (a atividade exige commits de todos os integrantes).*
