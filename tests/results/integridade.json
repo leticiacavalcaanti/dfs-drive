@@ -1,0 +1,26 @@
+[
+ {
+  "total": 20,
+  "corretos": 20,
+  "hash_errado": 0,
+  "falhas": 0,
+  "fase": "normal",
+  "hora": "13:31:51"
+ },
+ {
+  "total": 20,
+  "corretos": 20,
+  "hash_errado": 0,
+  "falhas": 0,
+  "fase": "node1 parado, logo após a falha",
+  "hora": "13:32:02"
+ },
+ {
+  "total": 20,
+  "corretos": 20,
+  "hash_errado": 0,
+  "falhas": 0,
+  "fase": "node1 parado, após re-replicação",
+  "hora": "13:32:35"
+ }
+]

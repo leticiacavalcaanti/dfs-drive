@@ -1,0 +1,22 @@
+## data: 2026-11-30 13:29
+## ping node1 -> node2 (20 pacotes)
+PING node2 (172.20.0.3) 56(84) bytes of data.
+
+--- node2 ping statistics ---
+20 packets transmitted, 20 received, 0% packet loss, time 3879ms
+rtt min/avg/max/mdev = 0.046/0.075/0.350/0.064 ms
+## iperf3 node1 -> node2 (3 execucoes de 5 s)
+[  5]   0.00-5.00   sec  9.76 GBytes  1997 MBytes/sec   48            sender
+[  5]   0.00-5.00   sec  9.76 GBytes  1997 MBytes/sec                  receiver
+[  5]   0.00-5.00   sec  9.23 GBytes  1889 MBytes/sec  137            sender
+[  5]   0.00-5.00   sec  9.23 GBytes  1889 MBytes/sec                  receiver
+[  5]   0.00-5.00   sec  9.61 GBytes  1968 MBytes/sec   46            sender
+[  5]   0.00-5.00   sec  9.61 GBytes  1968 MBytes/sec                  receiver
+## dd: escrita e leitura de 256 MB no volume do node1 (3 execucoes, sem cache na escrita: conv=fdatasync)
+268435456 bytes (268 MB, 256 MiB) copied, 1.49473 s, 180 MB/s
+268435456 bytes (268 MB, 256 MiB) copied, 0.12666 s, 2.1 GB/s
+268435456 bytes (268 MB, 256 MiB) copied, 0.505809 s, 531 MB/s
+268435456 bytes (268 MB, 256 MiB) copied, 0.130428 s, 2.1 GB/s
+268435456 bytes (268 MB, 256 MiB) copied, 0.864495 s, 311 MB/s
+268435456 bytes (268 MB, 256 MiB) copied, 0.0749381 s, 3.6 GB/s
+## recursos: tests/results/recursos.csv
