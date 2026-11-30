@@ -17,7 +17,7 @@
 | ID | Objetivo | Passos | Esperado | Obtido | Status | Evidência |
 |---|---|---|---|---|---|---|
 | F01 | Criar, listar e remover diretório (vazio vs não vazio) | mkdir pasta e subpasta; ls; rmdir da pasta cheia (esperado falhar); rmdir da vazia | rejeita remover não vazio | {'mkdir': True, 'ls_tem_sub': True, 'rmdir_nao_vazio_rejeitado': True, 'rmdir_vazio_ok': True} | passou | `functional.json`, id F01 |
-| F02 | put + get de 10 MB devolve arquivo idêntico | sha256 igual |  Container dfs-controller-1  Running | sha256 igual ao original: True | passou |
+| F02 | put + get de 10 MB devolve arquivo idêntico | put de 10 MB; get; comparar SHA-256 | sha256 igual | sha256 igual ao original: True | passou | `functional.json`, id F02 |
 | F03 | Réplicas nunca no mesmo disco/máquina | stat do arquivo; conferir nó e máquina de cada réplica no status | 0 violações | 3 blocos x 3 réplicas em nós e máquinas distintos; violações: [] | passou | `functional.json`, id F03 |
 | F04 | Consulta de metadados (tamanho, data, hash, réplicas, estado) | comando stat | campos presentes | ['  tamanho: 10485760 bytes', '  data: 2026-11-18 17:15:27', '  sha256: 8db4b46e4101e6f6b7e72ef2f6fbb60c90da96a5f1be87dcc02f7119cacb6ab8'] | passou | `functional.json`, id F04 |
 | F05 | Renomear/mover e remover arquivo | mv; consultar origem e destino; rm | ok | mv=True novo existe=True antigo sumiu=True rm=True | passou | `functional.json`, id F05 |
@@ -170,7 +170,21 @@ Uma execução (sem intervalo de confiança). Reexecutável: `python tests/integ
 
 ### Não realizados
 
-- **E1 (escalabilidade horizontal, 3/5/8/12 nós)**: só havia 5–6 nós numa máquina; sem CPU/disco adicionais os nós disputam os mesmos recursos, então o experimento não mediria escala real. **E4 (100 mil arquivos)** não executado por tempo.
+O que o enunciado pede e **não foi feito ou foi feito só em parte**:
+
+| Pedido | O que foi feito | O que faltou e por quê |
+|---|---|---|
+| E1: escalabilidade horizontal (3, 5, 8, 12 nós) | Nada | Não executado. Contêineres são aceitos pelo enunciado, mas todos disputariam a mesma máquina, e não houve tempo. Sem E1 não há speedup nem eficiência. |
+| E2: 1 a 32 clientes | 1, 2, 4, 8 e 16 | 32 clientes não executado (tempo) |
+| E3: arquivos pequenos a grandes (100 MB a 1 GB) | 10 KB a 50 MB | Sem arquivos de 100 MB ou mais; o cliente carrega o arquivo inteiro em memória |
+| E4: 1 mil, 10 mil e 100 mil arquivos | Nada | Não executado (tempo) |
+| E6: criptografia e hash em diferentes etapas | Criptografia desligada x ligada | O hash não foi variado: é sempre calculado em todas as etapas |
+| E7: 1, 5 e 10 GB; impacto nos clientes; mais nós ajudando | 50, 100 e 200 MB; um limite de banda | Volumes em GB não cabem nos discos simulados de 500 MB; efeito de mais nós não medido; impacto nos clientes só observado no E9 |
+| Falhas: queda no meio de uma gravação, nó lento, falha de rede | Nada automatizado | Existe tratamento no código (gravação pendente expira), mas não foi injetado em teste |
+| Limite de uso do disco (RF7) | Observado: gravações recusadas com os discos cheios | Sem teste automatizado |
+| Logs estruturados em todos os componentes (RF12) | Controlador e nós | O cliente de linha de comando e a interface web não geram log estruturado |
+| Janela de vulnerabilidade (mínimo de réplicas por experimento) | Contador acumulado | O contador não é zerado entre experimentos (ver seção 3) |
+| Interface web refeita | Usada no vídeo | Não passou pela bateria de testes deste relatório |
 
 ## 5. Problemas encontrados, correções e limitações
 
