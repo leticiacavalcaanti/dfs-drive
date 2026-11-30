@@ -7,7 +7,9 @@
 - Topologia: **1 controlador (+ metadados) e 5 nós de armazenamento** (6º nó para os testes de entrada de nós), cada nó com seu volume Docker; disco simulado de 500 MB por nó (`NODE_CAPACITY_MB`). Cliente e gerador de carga rodam em contêiner na mesma rede.
 - **Todos os contêineres compartilham uma única máquina física** (Docker Desktop, 5,8 GiB de RAM para o Docker): CPU, memória e disco são disputados entre controlador, nós e clientes, e a rede é a rede virtual do Docker (latência desprezível, sem limite de banda real). Isso favorece a vazão absoluta e **não representa uma rede real**; só as comparações relativas entre configurações são confiáveis.
 - Hardware: notebook, CPU Intel(R) Core(TM) i5-10210U (4 núcleos, 8 threads), 20 GB de RAM, SSD NVMe; Docker Desktop com 5,8 GiB de RAM e 4 CPUs. Todos os contêineres rodam nesta única máquina.
-- Rede: tráfego na rede virtual do Docker, dentro da mesma máquina; `iperf3` e `ping` entre contêineres **não foram medidos**.
+- Rede (medida em 30/11, node1 → node2, rede virtual do Docker, mesma máquina): `ping` 20 pacotes, 0% de perda, RTT mín./média/máx. **0,046 / 0,075 / 0,350 ms**; `iperf3` 3 execuções de 5 s: **1997, 1889 e 1968 MB/s** (média 1951 MB/s).
+- Disco (30/11, `dd` de 256 MB no volume do node1, 3 execuções): escrita com `fdatasync` **180, 531 e 311 MB/s** (variação grande); leitura direta **2,1, 2,1 e 3,6 GB/s** (provavelmente influenciada por cache da máquina virtual).
+- Comparação com o sistema: a vazão medida no DFS (até ~70 MB/s) fica bem abaixo do `iperf3` e do `dd`, o que indica que o limite está no software e na CPU compartilhada, não na rede virtual.
 - Repetições: 4 por configuração (a 1ª, de aquecimento, é descartada ⇒ 3 válidas); média ± intervalo de confiança de 95% (t de Student).
 
 ## 2. Testes funcionais e de integridade
@@ -134,6 +136,37 @@ Critérios de sucesso: zero perda enquanto falhas simultâneas < N (T03 derrubou
 - **E7 (recuperação em escala):** o tempo total até restabelecer N réplicas cresce com o volume do nó perdido: **~16 s (50 MB), ~17 s (100 MB), ~22–23 s (200 MB)**; dos quais ~10–11 s são a **detecção** (timeout de heartbeat 12 s) e o restante é cópia (5 s, 7 s e 11 s para 44, 69 e 119 MB: ~8–10 MB/s). **O limite de banda de 8 MB/s por cópia praticamente não alterou o resultado** (17–17,5 s sem limite vs 19–20 s com limite para 100 MB), porque a re-replicação já corre perto desse ritmo: o fator limitante é o laço de re-replicação (varre a cada 1 s e lança até 4 cópias) e não a banda; um teste com limite bem menor (ex.: 1–2 MB/s) mostraria o efeito. Não testamos o efeito de ter mais nós ajudando na cópia (só havia 5 nós).
 - **E8 (nó novo):** descoberto em ~1,6 s após o `up` (limite do intervalo de heartbeat de 2 s + resolução de 0,5 s da medição) e já recebendo blocos de gravações novas na mesma janela, porque o posicionamento prefere o nó com mais espaço livre. O efeito do nó novo na latência não é distinguível no gráfico.
 - **E9 (desempenho sob falha):** com carga contínua de 4 clientes, **nenhuma operação falhou** durante a queda do nó (disponibilidade 100%; leituras usam outra réplica, escritas usam W=2 de N=3). O gráfico mostra uma queda breve de vazão e um pico de p95 (~900 ms) **em torno da injeção da falha**; a vazão depois não fica abaixo da do início (a carga ainda estava aquecendo nos primeiros segundos). A marcação da falha pode ter ~1–2 s de deslocamento por diferença de relógio entre o contêiner e o host.
+
+### Integridade e disponibilidade com falha (30/11)
+
+20 arquivos (10 KB a 10 MB) com SHA-256 de referência, lidos em três fases; falha injetada: `docker compose stop node1`.
+Uma execução (sem intervalo de confiança). Reexecutável: `python tests/integridade.py`.
+
+| Fase | Hora | Leituras | Hash correto | Hash errado | Falhas | Integridade | Disponibilidade |
+|---|---|---|---|---|---|---|---|
+| normal | 13:31:51 | 20 | 20 | 0 | 0 | 100% | 100% |
+| node1 parado, logo após a falha | 13:32:02 | 20 | 20 | 0 | 0 | 100% | 100% |
+| node1 parado, após re-replicação | 13:32:35 | 20 | 20 | 0 | 0 | 100% | 100% |
+
+### Uso de recursos por componente (30/11)
+
+`docker stats`, 5 amostras em repouso e 6 sob carga contínua (4 clientes, arquivos de 1 MB; 2538 operações, todas com sucesso). Dados brutos, com rede e disco:
+`tests/results/recursos.csv`. Reexecutável: `python tests/recursos.py`. Referências de rede e disco: `bash tests/ambiente.sh` (saída em `tests/results/ambiente.txt`).
+
+| Contêiner | CPU % em repouso | CPU % sob carga | Memória MiB em repouso | Memória MiB sob carga |
+|---|---|---|---|---|
+| dfs-client-run-be81e05d24c5 | - | 120.8 (máx. 137.3) | - | 32.7 (máx. 34.9) |
+| dfs-controller-1 | 0.7 (máx. 0.9) | 20.1 (máx. 23.0) | 38.9 (máx. 38.9) | 39.2 (máx. 39.2) |
+| dfs-frontend-1 | 0.0 (máx. 0.0) | 0.0 (máx. 0.0) | 50.1 (máx. 50.1) | 50.1 (máx. 50.1) |
+| dfs-node1-1 | 1.6 (máx. 6.1) | 35.5 (máx. 81.6) | 43.6 (máx. 44.6) | 58.0 (máx. 61.7) |
+| dfs-node2-1 | 0.3 (máx. 0.4) | 4.9 (máx. 13.8) | 269.3 (máx. 271.7) | 261.4 (máx. 261.8) |
+| dfs-node3-1 | 0.2 (máx. 0.4) | 19.7 (máx. 23.1) | 141.5 (máx. 141.5) | 144.8 (máx. 146.5) |
+| dfs-node4-1 | 0.3 (máx. 0.4) | 8.8 (máx. 21.0) | 246.7 (máx. 254.6) | 242.5 (máx. 243.3) |
+| dfs-node5-1 | 0.2 (máx. 0.4) | 7.7 (máx. 23.7) | 259.6 (máx. 265.6) | 261.4 (máx. 262.3) |
+
+**Atenção:** o contêiner gerador de carga usou ~121% de CPU, mais que qualquer componente do DFS (controlador ~20%, nós 5–36%). Como roda na mesma máquina, ele provavelmente **limita ou perturba** as vazões medidas em E2 e E3; o ideal seria executá-lo em outra máquina. A memória dos nós inclui cache de arquivos, por isso varia entre eles.
+
+*Estas medições de 30/11 foram feitas com o mesmo código de back-end da tag `v1-parte2`.*
 
 ### Não realizados
 
